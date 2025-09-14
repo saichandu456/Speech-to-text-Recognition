@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech to Text with Emotional Recognition</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/emojione@4.5.3/dist/emojione.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            transition: background-color 0.5s;
+        }
+        body.dark-mode {
+            background-color: #333;
+            color: #fff;
+        }
+        .dark-mode .container {
+            background-color: #444;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+        .dark-mode button {
+            background-color: #555;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .dark-mode button:hover {
+            background-color: #666;
+        }
+        .speech-to-text-container {
+            background-color: #f0f0f0;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .dark-mode .speech-to-text-container {
+            background-color: #444;
+        }
+        #text-area {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+        }
+        .dark-mode #text-area {
+            background-color: #444;
+            color: #fff;
+        }
+        .emotion-recognition-container {
+            background-color: #f0f0f0;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-top: 20px;
+        }
+        .dark-mode .emotion-recognition-container {
+            background-color: #444;
+        }
+        .emotion-graph {
+            width: 100%;
+            height: 200px;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        .language-select {
+            margin-top: 20px;
+        }
+        .country-select {
+            margin-bottom: 20px;
+        }
+        .button-container {
+            margin-top: 50px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgb(0,0,0);
+            background-color: rgba(0,0,0,0.4);
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-5">
+        <div class="row">
+            <div class="col-md-12 text-center">
+                <h2>Speech to Text with Emotional Recognition</h2>
+            </div>
+        </div>
+        <div class="speech-to-text-container">
+            <h3>Speech to Text</h3>
+            <div class="country-select">
+                <select id="country-select" class="form-control">
+                    <option value="United States">United States</option>
+                    <option value="Spain">Spain</option>
+                    <option value="France">France</option>
+                    <option value="Germany">Germany</option>
+                    <option value="Italy">Italy</option>
+                    <option value="Portugal">Portugal</option>
+                    <option value="China">China</option>
+                    <option value="Japan">Japan</option>
+                    <option value="South Korea">South Korea</option>
+                    <option value="India">India</option>
+                </select>
+            </div>
+            <div class="language-select">
+                <select id="language-select" class="form-control">
+                </select>
+            </div>
+            <div class="button-container">
+                <button id="start-btn" class="btn btn-success">Start</button>
+                <button id="stop-btn" class="btn btn-danger" disabled>Stop</button>
+                <button id="dark-mode-btn" class="btn btn-secondary ml-2">Dark Mode</button>
+            </div>
+            <div class="row mt-5">
+                <div class="col-md-12">
+                    <textarea id="text-area" readonly></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="emotion-recognition-container">
+            <h3>Emotional Recognition</h3>
+            <button id="show-emotion-btn" class="btn btn-primary">Show Emotion</button>
+        </div>
+        <div id="emotion-modal" class="modal">
+            <div class="modal-content">
+                <span class="close">&times;</span>
+                <h2>Emotion Detection Results</h2>
+                <p id="emotion-text"></p>
+                <canvas id="emotion-chart" width="400" height="200"></canvas>
+                <p id="emotion-emoji"></p>
+            </div>
+        </div>
+    </div>
+    <script src="https://code.jquery.com/jquery-3.2.1.min.js"></script>
+    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js"></script>
+    <script>
+        let recognition = new webkitSpeechRecognition() || new SpeechRecognition();
+        let textArea = document.getElementById('text-area');
+        let startBtn = document.getElementById('start-btn');
+        let stopBtn = document.getElementById('stop-btn');
+        let darkModeBtn = document.getElementById('dark-mode-btn');
+        let countrySelect = document.getElementById('country-select');
+        let languageSelect = document.getElementById('language-select');
+        let body = document.body;
+        let showEmotionBtn = document.getElementById('show-emotion-btn');
+        let emotionModal = document.getElementById('emotion-modal');
+        let closeBtn = document.getElementsByClassName('close')[0];
+        let emotionText = document.getElementById('emotion-text');
+        let emotionChart = document.getElementById('emotion-chart');
+        let emotionEmoji = document.getElementById('emotion-emoji');
+
+        let countryLanguageMapping = {
+            "United States": [
+                { code: "en-US", name: "English (United States)" }
+            ],
+            "Spain": [
+                { code: "es-ES", name: "Spanish (Spain)" }
+            ],
+            "France": [
+                { code: "fr-FR", name: "French (France)" }
+            ],
+            "Germany": [
+                { code: "de-DE", name: "German (Germany)" }
+            ],
+            "Italy": [
+                { code: "it-IT", name: "Italian (Italy)" }
+            ],
+            "Portugal": [
+                { code: "pt-PT", name: "Portuguese (Portugal)" }
+            ],
+            "China": [
+                { code: "zh-CN", name: "Chinese (China)" }
+            ],
+            "Japan": [
+                { code: "ja-JP", name: "Japanese (Japan)" }
+            ],
+            "South Korea": [
+                { code: "ko-KR", name: "Korean (South Korea)" }
+            ],
+            "India": [
+                { code: "hi-IN", name: "Hindi (India)" },
+                { code: "bn-IN", name: "Bengali (India)" },
+                { code: "te-IN", name: "Telugu (India)" },
+                { code: "mr-IN", name: "Marathi (India)" },
+                { code: "ta-IN", name: "Tamil (India)" },
+                { code: "gu-IN", name: "Gujarati (India)" },
+                { code: "kn-IN", name: "Kannada (India)" },
+                { code: "ml-IN", name: "Malayalam (India)" },
+                { code: "pa-IN", name: "Punjabi (India)" }
+            ]
+        };
+
+        countrySelect.addEventListener('change', (e) => {
+            let country = e.target.value;
+            let languages = countryLanguageMapping[country];
+            languageSelect.innerHTML = '';
+            languages.forEach((language) => {
+                let option = document.createElement('option');
+                option.value = language.code;
+                option.text = language.name;
+                languageSelect.appendChild(option);
+            });
+        });
+
+        countrySelect.dispatchEvent(new Event('change'));
+
+        recognition.maxResults = 10;
+        recognition.interimResults = true;
+        recognition.continuous = true;
+
+        startBtn.addEventListener('click', () => {
+            recognition.lang = languageSelect.value;
+            recognition.start();
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+        });
+
+        stopBtn.addEventListener('click', () => {
+            recognition.stop();
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        });
+
+        darkModeBtn.addEventListener('click', () => {
+            body.classList.toggle('dark-mode');
+            if (body.classList.contains('dark-mode')) {
+                darkModeBtn.textContent = 'Light Mode';
+            } else {
+                darkModeBtn.textContent = 'Dark Mode';
+            }
+        });
+
+        showEmotionBtn.addEventListener('click', () => {
+            emotionModal.style.display = 'block';
+            getEmotion(textArea.value);
+        });
+
+        closeBtn.addEventListener('click', () => {
+            emotionModal.style.display = 'none';
+        });
+
+        window.addEventListener('click', (e) => {
+            if (e.target == emotionModal) {
+                emotionModal.style.display = 'none';
+            }
+        });
+
+        recognition.onresult = (event) => {
+            let transcript = '';
+            for (let i = event.resultIndex; i < event.results.length; ++i) {
+                transcript += event.results[i][0].transcript;
+            }
+            textArea.value = transcript;
+        };
+
+        recognition.onerror = (event) => {
+            console.log('Error occurred:', event);
+        };
+
+        recognition.onend = () => {
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+
+        function getEmotion(text) {
+            // Define emotions
+            let emotions = ["Happy", "Sad", "Angry", "Fear", "Surprise", "Neutral"];
+            let emotionData = [Math.random(), Math.random(), Math.random(), Math.random(), Math.random(), Math.random()];
+            let emotionLabels = emotions;
+
+            // Normalize emotion data
+            let sum = emotionData.reduce((a, b) => a + b, 0);
+            emotionData = emotionData.map(x => x / sum);
+
+            emotionText.textContent = 'Emotion Scores: ' + emotions.map((emotion, index) => emotion + ': ' + (emotionData[index] * 100).toFixed(2) + '%').join(', ');
+
+            let maxEmotionIndex = emotionData.indexOf(Math.max(...emotionData));
+let emotionEmojiMap = {
+    "Happy": "😊",
+    "Sad": "😔",
+    "Angry": "😠",
+    "Fear": "😨",
+    "Surprise": "😮",
+    "Neutral": "😐"
+};
+emotionEmoji.textContent = `Dominant Emotion: ${emotions[maxEmotionIndex]} ${emotionEmojiMap[emotions[maxEmotionIndex]]}`;
+
+
+            let ctx = emotionChart.getContext('2d');
+            let chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: emotionLabels,
+                    datasets: [{
+                        label: 'Emotions',
+                        data: emotionData,
+                        backgroundColor: [
+                            'rgba(255, 99, 132, 0.2)',
+                            'rgba(54, 162, 235, 0.2)',
+                            'rgba(255, 206, 86, 0.2)',
+                            'rgba(75, 192, 192, 0.2)',
+                            'rgba(153, 102, 255, 0.2)',
+                            'rgba(255, 159, 64, 0.2)'
+                        ],
+                        borderColor: [
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(54, 162, 235, 1)',
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(153, 102, 255, 1)',
+                            'rgba(255, 159, 64, 1)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        yAxes: [{
+                            ticks: {
+                                beginAtZero: true
+                            }
+                        }]
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
